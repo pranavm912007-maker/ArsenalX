@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ArsenalX — First-Person Rifle Simulator</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene-canvas" aria-label="ArsenalX 3D Viewport"></canvas>
+
+      <!-- Subtle center reticle dot (shown while active) -->
+      <div id="reticle" class="reticle hidden" aria-hidden="true"></div>
+
+      <!-- Starting Screen -->
+      <section id="start-screen" class="overlay start-screen" aria-label="Start screen">
+        <div class="start-panel">
+          <p class="eyebrow">SIMULATION SHOWCASE</p>
+          <h1 class="title">ARSENALX</h1>
+          <p class="subtitle">FIRST-PERSON RIFLE SIMULATOR</p>
+          <button id="play-btn" class="btn-primary" type="button">PLAY</button>
+          <p class="start-hint">Interactive 3D showcase · No external assets required</p>
+        </div>
+      </section>
+
+      <!-- Paused / Pointer Released Overlay -->
+      <section id="pause-screen" class="overlay pause-screen hidden" aria-label="Simulation paused">
+        <div class="pause-panel">
+          <p class="eyebrow">MOUSE RELEASED</p>
+          <h2 class="pause-title">ARSENALX</h2>
+          <div class="pause-actions">
+            <button id="resume-btn" class="btn-primary" type="button">RESUME</button>
+            <button id="restart-btn" class="btn-secondary" type="button">RESTART</button>
+          </div>
+          <p class="pause-hint">Press ESC or click Resume to continue</p>
+        </div>
+      </section>
+
+      <!-- Minimal Active HUD -->
+      <div id="hud" class="hud hidden">
+        <!-- Top Bar: Brand & Audio Toggle -->
+        <header class="hud-top">
+          <div class="brand-chip">
+            <span class="brand-dot" aria-hidden="true"></span>
+            <span class="brand-name">ARSENALX</span>
+          </div>
+          <div class="top-actions">
+            <button id="restart-hud-btn" class="icon-btn" type="button" title="Restart simulation">
+              <span class="btn-label">RESET</span>
+            </button>
+            <button id="audio-btn" class="icon-btn" type="button" aria-pressed="false" title="Toggle audio (M)">
+              <svg id="audio-icon-on" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+              </svg>
+              <svg id="audio-icon-off" class="hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <line x1="23" y1="9" x2="17" y2="15"></line>
+                <line x1="17" y1="9" x2="23" y2="15"></line>
+              </svg>
+              <span id="audio-label" class="btn-label">SFX ON</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Bottom Left: Minimal Controls Guide -->
+        <aside class="controls-guide" aria-label="Controls">
+          <div class="control-item"><kbd>LMB</kbd><span>Fire</span></div>
+          <div class="control-item"><kbd>R</kbd><span>Reload</span></div>
+          <div class="control-item"><kbd>F</kbd><span>Inspect</span></div>
+          <div class="control-item"><kbd>V</kbd><span>Close View</span></div>
+          <div class="control-item"><kbd>M</kbd><span>Audio</span></div>
+          <div class="control-item"><kbd>ESC</kbd><span>Release</span></div>
+        </aside>
+
+        <!-- Bottom Right: Simulated Ammo & Status -->
+        <aside class="ammo-panel" aria-live="polite">
+          <div class="status-row">
+            <span id="interaction-status" class="status-badge">READY</span>
+            <span id="reload-status" class="reload-text">MAGAZINE FULL</span>
+          </div>
+          <div class="ammo-readout">
+            <span id="ammo-mag" class="ammo-current">30</span>
+            <span class="ammo-sep">/</span>
+            <span id="ammo-reserve" class="ammo-reserve">120</span>
+          </div>
+          <div class="ammo-bar-track" aria-hidden="true">
+            <div id="ammo-bar-fill" class="ammo-bar-fill"></div>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
