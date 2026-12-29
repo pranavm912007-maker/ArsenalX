@@ -3,23 +3,35 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ArsenalX — First-Person Rifle Simulator</title>
+    <title>ArsenalX — First-Person Rifle Simulator & Training Range</title>
   </head>
   <body>
     <div id="app">
       <canvas id="scene-canvas" aria-label="ArsenalX 3D Viewport"></canvas>
 
-      <!-- Subtle center reticle dot (shown while active) -->
-      <div id="reticle" class="reticle hidden" aria-hidden="true"></div>
+      <!-- Minimal FPS Crosshair + Hit Marker -->
+      <div id="reticle" class="crosshair hidden" aria-hidden="true">
+        <span class="ch-dot"></span>
+        <span class="ch-line ch-top"></span>
+        <span class="ch-line ch-bottom"></span>
+        <span class="ch-line ch-left"></span>
+        <span class="ch-line ch-right"></span>
+        <div id="hit-marker" class="hit-marker" aria-hidden="true">
+          <span class="hm-tick hm-tl"></span>
+          <span class="hm-tick hm-tr"></span>
+          <span class="hm-tick hm-bl"></span>
+          <span class="hm-tick hm-br"></span>
+        </div>
+      </div>
 
       <!-- Starting Screen -->
       <section id="start-screen" class="overlay start-screen" aria-label="Start screen">
         <div class="start-panel">
-          <p class="eyebrow">SIMULATION SHOWCASE</p>
+          <p class="eyebrow">TRAINING RANGE SHOWCASE</p>
           <h1 class="title">ARSENALX</h1>
           <p class="subtitle">FIRST-PERSON RIFLE SIMULATOR</p>
           <button id="play-btn" class="btn-primary" type="button">PLAY</button>
-          <p class="start-hint">Interactive 3D showcase · No external assets required</p>
+          <p class="start-hint">Compact outdoor range · Static practice targets · No external assets</p>
         </div>
       </section>
 
@@ -38,14 +50,31 @@
 
       <!-- Minimal Active HUD -->
       <div id="hud" class="hud hidden">
-        <!-- Top Bar: Brand & Audio Toggle -->
+        <!-- Top Bar: Brand, Target Score & Actions -->
         <header class="hud-top">
           <div class="brand-chip">
             <span class="brand-dot" aria-hidden="true"></span>
             <span class="brand-name">ARSENALX</span>
           </div>
+
+          <div class="score-chip" aria-live="polite">
+            <div class="score-metric">
+              <span class="score-label">SCORE</span>
+              <span id="score-value" class="score-val">0</span>
+            </div>
+            <span class="score-divider" aria-hidden="true"></span>
+            <div class="score-metric">
+              <span class="score-label">HITS</span>
+              <span id="hits-value" class="score-val">0</span>
+            </div>
+            <span id="hit-popup" class="hit-popup" aria-hidden="true"></span>
+          </div>
+
           <div class="top-actions">
-            <button id="restart-hud-btn" class="icon-btn" type="button" title="Restart simulation">
+            <button id="reset-targets-btn" class="icon-btn" type="button" title="Reset targets & score (T)">
+              <span class="btn-label">TARGETS</span>
+            </button>
+            <button id="restart-hud-btn" class="icon-btn" type="button" title="Restart position, ammo & targets">
               <span class="btn-label">RESET</span>
             </button>
             <button id="audio-btn" class="icon-btn" type="button" aria-pressed="false" title="Toggle audio (M)">
@@ -66,12 +95,15 @@
 
         <!-- Bottom Left: Minimal Controls Guide -->
         <aside class="controls-guide" aria-label="Controls">
+          <div class="control-item"><kbd>WASD</kbd><span>Move</span></div>
+          <div class="control-item"><kbd>SPACE</kbd><span>Jump</span></div>
           <div class="control-item"><kbd>LMB</kbd><span>Fire</span></div>
+          <div class="control-item"><kbd>RMB</kbd><span>Hold to Aim</span></div>
           <div class="control-item"><kbd>R</kbd><span>Reload</span></div>
           <div class="control-item"><kbd>F</kbd><span>Inspect</span></div>
-          <div class="control-item"><kbd>V</kbd><span>Close View</span></div>
+          <div class="control-item"><kbd>T</kbd><span>Targets</span></div>
           <div class="control-item"><kbd>M</kbd><span>Audio</span></div>
-          <div class="control-item"><kbd>ESC</kbd><span>Release</span></div>
+          <div class="control-item"><kbd>ESC</kbd><span>Pause</span></div>
         </aside>
 
         <!-- Bottom Right: Simulated Ammo & Status -->

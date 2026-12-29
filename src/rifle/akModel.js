@@ -270,7 +270,23 @@ export function buildAKRifle(materials) {
   );
   receiverGroup.add(receiverBody);
 
-  // Lower stiffening rib bead along receiver flanks
+  // Crisp panel seam line separating dust cover edge from stamped receiver wall
+  const seamGeo = new THREE.BoxGeometry(0.0012, 0.0014, 0.258);
+  const seamL = new THREE.Mesh(seamGeo, recessDark);
+  seamL.position.set(-0.0185, 0.0248, 0.002);
+  const seamR = seamL.clone();
+  seamR.position.x = 0.0185;
+  receiverGroup.add(seamL, seamR);
+
+  // Subtle manufacturing edge highlight strips along top chamfer of receiver walls
+  const edgeWearGeo = new THREE.BoxGeometry(0.0012, 0.0012, 0.236);
+  const edgeL = new THREE.Mesh(edgeWearGeo, brushedSteel);
+  edgeL.position.set(-0.0181, 0.0262, 0.001);
+  const edgeR = edgeL.clone();
+  edgeR.position.x = 0.0181;
+  receiverGroup.add(edgeL, edgeR);
+
+  // Subtle lower stiffening rib bead along receiver flanks
   const flankBeadGeo = new THREE.CapsuleGeometry(0.0013, 0.215, 4, 8);
   flankBeadGeo.rotateX(Math.PI / 2);
   const beadL = new THREE.Mesh(flankBeadGeo, darkSteel);
@@ -961,6 +977,16 @@ export function buildAKRifle(materials) {
   handStop.position.set(0, -0.029, -0.285);
   handguardGroup.add(handStop);
 
+  // Sculpted handstop cross-mounting hex screws (visible underside detail)
+  for (const hbz of [-0.278, -0.294]) {
+    const hsBoltL = createHexFastener(0.0022, 0.002, brushedSteel, recessDark);
+    hsBoltL.position.set(-0.0112, -0.036, hbz);
+    hsBoltL.rotation.y = Math.PI;
+    const hsBoltR = createHexFastener(0.0022, 0.002, brushedSteel, recessDark);
+    hsBoltR.position.set(0.0112, -0.036, hbz);
+    handguardGroup.add(hsBoltL, hsBoltR);
+  }
+
   // Stepped steel handguard retaining cap with side sling swivel loop
   const hgCap = makeBeveledBlock(0.036, 0.068, 0.016, 0.0032, darkSteel, 3);
   hgCap.position.set(0, 0.014, -0.348);
@@ -1285,6 +1311,27 @@ export function buildAKRifle(materials) {
     polymerDark
   );
   magGroup.add(rearSpine);
+
+  // Subtle brass-tinted faux witness slot strip on both flanks of curved magazine
+  for (const side of [-1, 1]) {
+    const slotFrame = extrudeSideProfile(
+      makeRoundedRectShape(0.010, 0.088, 0.003),
+      0.0026,
+      { bevelThickness: 0.0005, bevelSize: 0.0004, bevelSegments: 2 },
+      darkSteel
+    );
+    slotFrame.position.set(side * 0.0138, -0.088, 0.030);
+    slotFrame.rotation.x = 0.26;
+    const slotCore = extrudeSideProfile(
+      makeRoundedRectShape(0.0055, 0.074, 0.002),
+      0.003,
+      { bevelThickness: 0.0001, bevelSize: 0.0001, bevelSegments: 1 },
+      brassAccent
+    );
+    slotCore.position.set(side * 0.014, -0.088, 0.030);
+    slotCore.rotation.x = 0.26;
+    magGroup.add(slotFrame, slotCore);
+  }
 
   // Flared contoured rubberized bottom floorplate
   const magPlate = makeBeveledBlock(0.0325, 0.013, 0.076, 0.0032, rubber, 3);

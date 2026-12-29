@@ -71,37 +71,38 @@ export function createSceneContext(canvas) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  // Plain neutral background color (no skybox, no fog scenery, no environment)
-  scene.background = new THREE.Color(0x6f7680);
+  // Clean overcast outdoor daylight sky & gentle horizon haze (zero shadows, zero heavy shaders)
+  scene.background = new THREE.Color(0x9cb0c4);
+  scene.fog = new THREE.FogExp2(0xa6b7c8, 0.011);
 
   const envRT = createNeutralReflectionMap(renderer);
   scene.environment = envRT.texture;
-  scene.environmentIntensity = 1.05;
+  scene.environmentIntensity = 0.98;
 
   const camera = new THREE.PerspectiveCamera(
     56,
     window.innerWidth / window.innerHeight,
     0.01,
-    30
+    120
   );
   camera.position.set(0, 0, 0);
   scene.add(camera);
 
-  // Simple, uniform lighting — zero shadows
-  const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+  // Simple, uniform outdoor lighting — zero shadows
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.58);
   scene.add(ambientLight);
 
-  const hemiLight = new THREE.HemisphereLight(0xf6f8fb, 0x8d95a0, 1.15);
-  hemiLight.position.set(0, 4, 0);
+  const hemiLight = new THREE.HemisphereLight(0xf3f7fc, 0x8a9198, 1.25);
+  hemiLight.position.set(0, 12, 0);
   scene.add(hemiLight);
 
-  const keyLight = new THREE.DirectionalLight(0xfffaf2, 1.35);
-  keyLight.position.set(2.4, 3.8, 2.8);
+  const keyLight = new THREE.DirectionalLight(0xfff8ed, 1.35);
+  keyLight.position.set(10, 18, 12);
   keyLight.castShadow = false;
   scene.add(keyLight);
 
-  const fillLight = new THREE.DirectionalLight(0xdce5f2, 0.85);
-  fillLight.position.set(-2.8, 1.2, -1.8);
+  const fillLight = new THREE.DirectionalLight(0xdce6f5, 0.72);
+  fillLight.position.set(-12, 8, -14);
   fillLight.castShadow = false;
   scene.add(fillLight);
 

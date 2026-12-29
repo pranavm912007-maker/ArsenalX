@@ -836,30 +836,30 @@ export function createMaterialLibrary() {
       color: 0xffffff,
       map: gunmetalSet.map,
       normalMap: gunmetalSet.normalMap,
-      normalScale: new THREE.Vector2(0.45, 0.45),
+      normalScale: new THREE.Vector2(0.48, 0.48),
       roughnessMap: gunmetalSet.roughnessMap,
-      roughness: 0.92,
-      metalness: 0.84
+      roughness: 0.90,
+      metalness: 0.80
     }),
     // Hard-anodized CNC aluminum rails, sight blocks & machined collars
     darkSteel: new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: anodizedSet.map,
       normalMap: anodizedSet.normalMap,
-      normalScale: new THREE.Vector2(0.38, 0.38),
+      normalScale: new THREE.Vector2(0.42, 0.42),
       roughnessMap: anodizedSet.roughnessMap,
-      roughness: 0.92,
-      metalness: 0.78
+      roughness: 0.94,
+      metalness: 0.74
     }),
     // Matte granular parkerized barrel, gas tube & muzzle compensator
     parkerized: new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: parkerizedSet.map,
       normalMap: parkerizedSet.normalMap,
-      normalScale: new THREE.Vector2(0.55, 0.55),
+      normalScale: new THREE.Vector2(0.60, 0.60),
       roughnessMap: parkerizedSet.roughnessMap,
       roughness: 0.96,
-      metalness: 0.72
+      metalness: 0.68
     }),
     // Bright brushed tool/stainless steel for fasteners, pins, rivets, charging slide & trigger
     brushedSteel: new THREE.MeshStandardMaterial({
@@ -948,31 +948,32 @@ export function createMaterialLibrary() {
       roughness: 0.82,
       metalness: 0.06
     }),
-    // Realistic human skin (MeshPhysicalMaterial with subtle epidermal sheen, non-plastic)
+    // Realistic human skin with vertex-color anatomical tinting + subtle epidermal sheen
     humanSkin: new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
+      vertexColors: true,
       map: skinSet.map,
       normalMap: skinSet.normalMap,
-      normalScale: new THREE.Vector2(0.42, 0.42),
+      normalScale: new THREE.Vector2(0.44, 0.44),
       roughnessMap: skinSet.roughnessMap,
-      roughness: 0.94,
+      roughness: 0.95,
+      metalness: 0.0,
+      sheen: 0.24,
+      sheenRoughness: 0.74,
+      sheenColor: new THREE.Color(0xe5a48e)
+    }),
+    // Subtle warmer blush variation for knuckle/joint crease accents
+    humanSkinWarm: new THREE.MeshPhysicalMaterial({
+      color: 0xf4dbd0,
+      map: skinSet.map,
+      normalMap: skinSet.normalMap,
+      normalScale: new THREE.Vector2(0.52, 0.52),
+      roughnessMap: skinSet.roughnessMap,
+      roughness: 0.92,
       metalness: 0.0,
       sheen: 0.28,
-      sheenRoughness: 0.72,
-      sheenColor: new THREE.Color(0xe8a58e)
-    }),
-    // Slightly warmer blush tone for knuckle/joint crease accents
-    humanSkinWarm: new THREE.MeshPhysicalMaterial({
-      color: 0xf2d9ce,
-      map: skinSet.map,
-      normalMap: skinSet.normalMap,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughnessMap: skinSet.roughnessMap,
-      roughness: 0.90,
-      metalness: 0.0,
-      sheen: 0.34,
-      sheenRoughness: 0.68,
-      sheenColor: new THREE.Color(0xec9e88)
+      sheenRoughness: 0.70,
+      sheenColor: new THREE.Color(0xe89f89)
     }),
     // Realistic slightly glossy keratin fingernails
     fingernail: new THREE.MeshPhysicalMaterial({

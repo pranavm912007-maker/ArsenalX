@@ -133,49 +133,49 @@ export class SoundEngine {
     const t = this.ctx.currentTime;
     const jitter = 0.94 + Math.random() * 0.12;
 
-    // Punchy low-mid body thump
+    // Punchy low-mid body thump (balanced for comfortable repeated firing)
     this._playTone({
       time: t,
       type: 'sine',
-      freqStart: 165 * jitter,
-      freqEnd: 42,
+      freqStart: 158 * jitter,
+      freqEnd: 40,
       duration: 0.14,
-      gainPeak: 0.68,
+      gainPeak: 0.56,
       attack: 0.002
     });
 
     // Crisp front crack
     this._playFilteredNoise({
       time: t,
-      duration: 0.065,
+      duration: 0.058,
       filterType: 'highpass',
-      freqStart: 1800 * jitter,
-      freqEnd: 900,
-      q: 0.7,
-      gainPeak: 0.65,
+      freqStart: 1850 * jitter,
+      freqEnd: 920,
+      q: 0.72,
+      gainPeak: 0.50,
       attack: 0.001
     });
 
-    // Broad resonant bark / tail
+    // Broad outdoor bark / subtle slap tail
     this._playFilteredNoise({
       time: t + 0.004,
-      duration: 0.24,
+      duration: 0.28,
       filterType: 'bandpass',
-      freqStart: 950 * jitter,
-      freqEnd: 220,
-      q: 0.65,
-      gainPeak: 0.56,
+      freqStart: 920 * jitter,
+      freqEnd: 210,
+      q: 0.62,
+      gainPeak: 0.44,
       attack: 0.004
     });
 
-    // Subtle sharp metallic cycle snap
+    // Crisp subtle metallic cycle snap
     this._playTone({
-      time: t + 0.032,
+      time: t + 0.028,
       type: 'square',
-      freqStart: 920 * jitter,
+      freqStart: 940 * jitter,
       freqEnd: 280,
-      duration: 0.035,
-      gainPeak: 0.09,
+      duration: 0.032,
+      gainPeak: 0.08,
       attack: 0.002
     });
   }
@@ -336,20 +336,47 @@ export class SoundEngine {
     });
   }
 
-  playViewToggle(isClose) {
+  playMagRelease() {
     if (!this._ready()) return;
     const t = this.ctx.currentTime;
-
+    this._playTone({
+      time: t,
+      type: 'square',
+      freqStart: 780,
+      freqEnd: 310,
+      duration: 0.028,
+      gainPeak: 0.11,
+      attack: 0.001
+    });
     this._playFilteredNoise({
       time: t,
-      duration: 0.09,
-      filterType: 'bandpass',
-      freqStart: isClose ? 480 : 880,
-      freqEnd: isClose ? 980 : 420,
-      q: 1.4,
+      duration: 0.025,
+      filterType: 'highpass',
+      freqStart: 2400,
+      freqEnd: 1600,
+      q: 2.0,
       gainPeak: 0.12,
+      attack: 0.001
+    });
+  }
+
+  playAdsTransition(entering = true) {
+    if (!this._ready()) return;
+    const t = this.ctx.currentTime;
+    this._playFilteredNoise({
+      time: t,
+      duration: entering ? 0.085 : 0.07,
+      filterType: 'bandpass',
+      freqStart: entering ? 420 : 760,
+      freqEnd: entering ? 820 : 380,
+      q: 1.2,
+      gainPeak: entering ? 0.085 : 0.065,
       attack: 0.015
     });
+  }
+
+  playViewToggle(isClose) {
+    this.playAdsTransition(isClose);
   }
 
   playDenied() {

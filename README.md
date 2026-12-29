@@ -1,24 +1,22 @@
-# ArsenalX — First-Person Rifle Simulator
+# ArsenalX — First-Person Rifle Simulator & Training Range
 
-A minimal, interactive 3D first-person weapon showcase built with **Three.js**, **JavaScript**, **Vite**, **HTML**, and **CSS**. ArsenalX focuses on a single procedurally modeled modern AK-style rifle with articulated first-person tactical hands, procedural PBR surface textures, synthesized Web Audio sound effects, and smooth visual simulation animations against a plain neutral backdrop.
+An interactive 3D first-person weapon showcase and compact outdoor training range built with **Three.js**, **JavaScript**, **Vite**, **HTML**, and **CSS**. Features a detailed procedural modern AK-style rifle, anatomically sculpted human hands with articulated fingers, synthesized Web Audio sound effects, and a lightweight shadow-free shooting range with static practice targets.
 
-> **Disclaimer:** All weapon models, sounds, counters, and animations are purely fictional visual game simulations. No real-world firearm engineering specifications, internal mechanisms, or operating instructions are implemented.
+> **Disclaimer:** All weapon models, animations, target interactions, and sounds are purely fictional visual game simulations. No real-world firearm engineering specifications, internal mechanisms, or operating instructions are implemented.
 
 ## Features
 
-- **Detailed Procedural Modern AK-Style Rifle** — Multi-part dark metal and black polymer geometry featuring beveled receiver, top rail dust cover, front hooded sight and rear sight, ventilated tactical handguard, angled muzzle compensator, curved ribbed magazine, ergonomic pistol grip, folding-style buttstock, rivets, selector lever, and animated charging handle.
-- **Procedural PBR Canvas Textures** — Runtime-generated albedo, bump, and roughness maps for brushed gunmetal steel, ribbed stamped steel, stippled black polymer, waffle-ribbed magazine polymer, and matte glove fabric. Zero external asset dependencies.
-- **Articulated First-Person Hands** — Tactical gloved hands gripping the rifle and animating naturally during recoil, reload, and inspection.
-- **Interactive Weapon Simulation**
-  - Smooth mouse-look sway and subtle idle breathing motion
-  - Simulated firing with upward/backward visual recoil, charging handle motion, trigger squeeze, brief muzzle flash, and dissipating muzzle smoke
-  - Full multi-stage reload sequence with magazine removal/insertion and ammo update upon completion
-  - Smooth rifle inspection animation (`F`)
-  - Close-up weapon view toggle (`V`)
-  - Full state reset/restart without refreshing the page
-- **Synthesized Web Audio Engine** — Original procedural sound effects for simulated firing, empty clicks, reload stages, inspection handling, and mute/unmute control (`M`).
-- **Clean Minimal HUD** — Magazine and reserve counters, ammo progress bar, live status indicators, audio toggle, and on-screen control guide.
-- **Simple, Lightweight Rendering** — Plain neutral background, uniform shadow-free lighting, no environment scenery, smooth performance on standard laptops.
+- **Detailed Procedural Modern AK-Style Rifle** — Chamfered stamped receiver with domed rivets, oval magwell dimples, side dovetail rail, sculpted dust cover, MIL-STD-1913 dovetail Picatinny rails, aligned front hooded & rear tactical sights, lathe-turned stepped barrel & CNC muzzle compensator, ventilated handguard, curved spline-ribbed magazine, ergonomic pistol grip, folding stock, and swept trigger guard.
+- **High-Resolution Procedural PBR Materials** — Runtime Sobel-derived tangent-space normal maps, roughness maps, and albedo maps separating satin gunmetal, hard-anodized CNC rails, matte parkerized steel, brushed tool steel, glass-filled polymer, and stippled grip rubber. Zero external assets.
+- **Articulated 3D Human Hands** — Custom lofted bare human hands with 3-phalanx articulated fingers, curved fingernails, opposable thumbs, subtle epidermal skin sheen, and coordinated grip/trigger/reload animations.
+- **Compact Outdoor Training Range** — Lightweight `20m × 34m` concrete courtyard with firing apron, lane markings, distance stencils (`10M`–`25M`), perimeter walls with pilasters, open-air firing canopy, Jersey barriers, crates, and range bench.
+- **Static Practice Targets & Scoring** — 7 targets across 4 distances with raycast hit detection, spring-back recoil wobble, hit flash, persistent impact marks, surface dust puffs, hit marker & popup feedback, live `SCORE` / `HITS` counters, and target reset (`T`).
+- **First-Person Navigation & Weapon Simulation**
+  - Smooth `WASD` movement, `Space` jump, mouse look, and wall/object collision
+  - Subtle idle breathing, movement walk-bob, and mouse sway
+  - Simulated firing with recoil, muzzle flash/smoke, and trigger-finger animation
+  - Multi-stage stylized reload sequence with ammo update on completion
+  - Inspection showcase (`F`), right-click hold-to-aim ADS (`RMB`), mute toggle (`M`), and full restart (`RESET` / `ESC`)
 
 ## Technologies Used
 
@@ -26,39 +24,23 @@ A minimal, interactive 3D first-person weapon showcase built with **Three.js**, 
 - [Vite](https://vitejs.dev/) (`^6.0.0`)
 - Vanilla JavaScript (ES Modules)
 - HTML5 & CSS3
-- Web Audio API & Canvas 2D API (procedural textures and sound synthesis)
+- Web Audio API & Canvas 2D API (procedural PBR textures and sound synthesis)
 
-## Installation
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/your-username/ArsenalX.git
-   cd ArsenalX
-   ```
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-
-## Running Locally
-
-Start the development server:
+## Installation & Running Locally
 
 ```bash
+git clone https://github.com/your-username/ArsenalX.git
+cd ArsenalX
+npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite (by default `http://localhost:5173`).
+Open the local URL printed by Vite (default `http://localhost:5173`).
 
 Build for production:
 
 ```bash
 npm run build
-```
-
-Preview the production build:
-
-```bash
 npm run preview
 ```
 
@@ -66,13 +48,16 @@ npm run preview
 
 | Input | Action |
 | --- | --- |
-| **Mouse Move** | Smooth weapon sway and camera look |
-| **Left Mouse Button** | Simulated fire (stops when magazine is empty) |
+| **W / A / S / D** | Move around training area |
+| **Space** | Jump |
+| **Mouse Move** | Look around & weapon sway |
+| **Left Mouse Button** | Simulated fire (stops when empty) |
+| **Right Mouse Button** | Hold to aim down sights (ADS) |
 | **R** | Reload animation |
 | **F** | Inspect rifle |
-| **V** | Toggle closer weapon view |
+| **T** | Reset targets & score |
 | **M** | Mute / unmute audio |
-| **ESC** | Release mouse control (opens Resume / Restart overlay) |
+| **ESC** | Release mouse control (Pause / Resume / Restart) |
 
 ## Project Structure
 
@@ -84,20 +69,24 @@ ArsenalX/
 ├── LICENSE
 ├── README.md
 └── src/
-    ├── main.js                  # App entry point, animation loop, HUD/UI bindings
-    ├── style.css                # Minimal HUD, start screen, and pause overlay styles
+    ├── main.js                      # App entry point, loop, scoring, UI wiring
+    ├── style.css                    # Minimal HUD, crosshair, hit marker & overlays
     ├── core/
-    │   ├── scene.js             # Renderer, camera, neutral background, shadow-free lighting
-    │   └── audio.js             # Synthesized Web Audio API sound effects
+    │   ├── scene.js                 # Renderer, sky, camera, uniform shadow-free lighting
+    │   └── audio.js                 # Synthesized Web Audio API sound effects
+    ├── environment/
+    │   ├── rangeTextures.js         # Concrete, target board, hazard & crate textures
+    │   └── trainingRange.js         # Courtyard, walls, props, targets & raycast hits
     ├── rifle/
-    │   ├── textures.js          # Procedural PBR canvas textures
-    │   ├── akModel.js           # Modular modern AK-style rifle builder
-    │   ├── handsModel.js        # Articulated first-person gloved hands
-    │   └── vfx.js               # Muzzle flash and smoke particle effects
+    │   ├── textures.js              # Weapon, skin & fingernail PBR texture library
+    │   ├── akModel.js               # Detailed procedural AK-style rifle builder
+    │   ├── handsModel.js            # Lofted anatomical human hands & finger rigs
+    │   └── vfx.js                   # Muzzle flash & smoke particle effects
     └── gameplay/
-        └── weaponController.js  # Weapon state machine, recoil, reload, inspect, sway, ammo
+        ├── playerController.js      # First-person WASD, jump, look & collisions
+        └── weaponController.js      # Weapon state machine, recoil, reload & inspect
 ```
 
 ## License
 
-This project is released under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE).

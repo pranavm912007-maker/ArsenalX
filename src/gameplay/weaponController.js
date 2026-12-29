@@ -15,126 +15,123 @@ function smoothstep(edge0, edge1, x) {
 }
 
 /**
- * Manages first-person weapon positioning, mouse-look sway, idle breathing,
- * coordinated hand/finger articulation, simulated firing recoil, stylized multi-stage
- * reload animation, inspection showcase, close view, and ammo HUD state.
+ * Manages first-person weapon presentation, RMB hold-to-aim ADS, mouse sway,
+ * movement/landing physics, blended spring-damped recoil (hip-fire vs ADS),
+ * polished multi-stage reload choreography, inspection showcase, and ammo HUD state.
  */
 export class WeaponController {
-  constructor({ camera, rifle, hands, vfx, sound, onStateChange }) {
+  constructor({ camera, rifle, hands, vfx, sound, onStateChange, onShotFired }) {
     this.camera = camera;
     this.rifle = rifle;
     this.hands = hands;
     this.vfx = vfx;
     this.sound = sound;
     this.onStateChange = onStateChange || (() => {});
+    this.onShotFired = onShotFired || (() => {});
 
-    // Unified camera-mounted rig holding weapon + human hands
     this.rig = new THREE.Group();
     this.rig.name = 'FirstPersonRig';
     this.rig.add(this.rifle.root);
     this.rig.add(this.hands.root);
     this.camera.add(this.rig);
 
-    // Base poses framed cleanly above bottom HUD
+    // Base hip-fire & aligned ADS poses
     this.hipPos = new THREE.Vector3(0.118, -0.098, -0.375);
     this.hipRot = new THREE.Euler(0.022, 0.085, 0.0, 'YXZ');
 
-    this.closePos = new THREE.Vector3(0.0, -this.rifle.metrics.sightLineY, -0.258);
-    this.closeRot = new THREE.Euler(0.0, 0.0, 0.0, 'YXZ');
+    // Exact sight-line alignment centered cleanly on screen during RMB ADS
+    this.adsPos = new THREE.Vector3(0.0, -this.rifle.metrics.sightLineY, -0.252);
+    this.adsRot = new THREE.Euler(0.0, 0.0, 0.0, 'YXZ');
 
     this.baseFov = 56;
-    this.closeFov = 45;
+    this.adsFov = 42;
 
-    // Ammo simulation constants (fictional game values)
+    // Fictional simulation ammo state
     this.magCapacity = 30;
     this.initialReserve = 120;
     this.ammoMag = this.magCapacity;
     this.ammoReserve = this.initialReserve;
 
-    // State flags
+    // Control & animation state
     this.isActive = false;
-    this.isCloseView = false;
+    this.isAiming = false;
     this.isReloading = false;
     this.isInspecting = false;
     this.isFiringHeld = false;
     this.fireCooldown = 0;
     this.fireRate = 0.105;
 
-    // Animation timers & one-shot audio cues
     this.idleTime = 0;
     this.reloadTime = 0;
-    this.reloadDuration = 2.55;
-    this.reloadCues = { magOut: false, magIn: false, rack: false };
+    this.reloadDuration = 2.65;
+    this.reloadCues = { release: false, magOut: false, swap: false, magIn: false, rack: false };
 
     this.inspectTime = 0;
-    this.inspectDuration = 4.6;
+    this.inspectDuration = 5.0;
     this.inspectCue = false;
 
-    this.closeBlend = 0;
+    this.adsBlend = 0;
 
-    // Recoil spring-dampers
+    // Multi-axis recoil springs (position, rotation, camera pitch & subtle yaw)
     this.recoilPos = new THREE.Vector3();
     this.recoilRot = new THREE.Vector3();
-    this.recoilVelPos = new THREE.Vector3();
+  this.recoilVelPos = new THREE.Vector3();
     this.recoilVelRot = new THREE.Vector3();
-    this.camKickPitch = 0;
-    this.camKickVel = 0;
 
-    // Coordinated mechanical & hand articulation feedback
+    this.camKickPitch = 0;
+    this.camKickPitchVel = 0;
+    this.camKickYaw = 0;
+    this.camKickYawVel = 0;
+    this.shotStreak = 0;
+    this.shotStreakDecay = 0;
+
+    // Landing dip spring on weapon rig
+    this.landDip = 0;
+    this.landDipVel = 0;
+
+    // Mechanical & hand lag feedback
     this.handleOffset = 0;
     this.triggerPull = 0;
     this.bumpImpulse = 0;
     this.handRecoilLag = 0;
 
-    // Mouse look & weapon sway
-    this.lookYaw = 0;
-    this.lookPitch = 0;
+    // Mouse sway
     this.swayInputX = 0;
     this.swayInputY = 0;
     this.swayX = 0;
     this.swayY = 0;
     this.swayRoll = 0;
 
-    // Status message override
+    // Status label override
     this.statusNote = '';
     this.statusNoteTimer = 0;
 
-    // Reusable quaternions for smooth gimbal-free wrist choreography
+    // Gimbal-free wrist choreography quaternions
     this._qLeftSupport = this.hands.defaults.leftQuat.clone();
-    this._qLeftMag = new THREE.Quaternion().setFromRotationMatrix(
-      new THREE.Matrix4().makeBasis(
-        new THREE.Vector3(0.05, 0.28, -0.958).normalize(), // thumb forward-up along magazine front spine
-        new THREE.Vector3(-0.96, -0.18, -0.20).normalize(), // dorsal facing left-down
-        new THREE.Vector3(-0.26, 0.94, 0.21).normalize() // wrist lower-left? wait: align palm facing +X (magazine side!)
-      )
-    );
-    // Cleanly recompute exact right-handed left-hand mag-grip basis:
-    //   palm (-Y) hugs magazine left flank -> dorsal (+Y) faces LEFT (-X)
-    //   fingers (-Z) wrap forward/right around magazine front -> wrist (+Z) points back-down-left
-    const magX = new THREE.Vector3(0.18, 0.96, -0.21).normalize();   // +X local (thumb points UP along mag)
-    const magY = new THREE.Vector3(-0.95, 0.14, -0.28).normalize();  // +Y local (dorsal faces LEFT)
-    const magZ = new THREE.Vector3().crossVectors(magX, magY).normalize(); // +Z local (wrist back/right-corrected)
-    magY.crossVectors(magZ, magX).normalize();
-    this._qLeftMag.setFromRotationMatrix(new THREE.Matrix4().makeBasis(magX, magY, magZ));
 
-    // Left-hand charging-handle gesture basis (reaching over top/side to pull handle cleanly)
+    const magX = new THREE.Vector3(0.18, 0.96, -0.21).normalize();
+    const magY = new THREE.Vector3(-0.95, 0.14, -0.28).normalize();
+    const magZ = new THREE.Vector3().crossVectors(magX, magY).normalize();
+    magY.crossVectors(magZ, magX).normalize();
+    this._qLeftMag = new THREE.Quaternion().setFromRotationMatrix(
+      new THREE.Matrix4().makeBasis(magX, magY, magZ)
+    );
+
     const rackX = new THREE.Vector3(0.0, 0.98, -0.20).normalize();
     const rackY = new THREE.Vector3(-0.55, 0.16, 0.82).normalize();
     const rackZ = new THREE.Vector3().crossVectors(rackX, rackY).normalize();
     rackY.crossVectors(rackZ, rackX).normalize();
-    this._qLeftRack = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(rackX, rackY, rackZ));
+    this._qLeftRack = new THREE.Quaternion().setFromRotationMatrix(
+      new THREE.Matrix4().makeBasis(rackX, rackY, rackZ)
+    );
 
-    this._qTempA = new THREE.Quaternion();
-    this._qTempB = new THREE.Quaternion();
     this._qRightTemp = new THREE.Quaternion();
     this._vTempA = new THREE.Vector3();
     this._vTempB = new THREE.Vector3();
 
-    // Key target positions in weapon-rig space
     this._leftMagAnchor = new THREE.Vector3(-0.044, -0.142, -0.068);
     this._leftRackAnchor = new THREE.Vector3(0.072, 0.048, -0.036);
 
-    // Set initial rest transform
     this.rig.position.copy(this.hipPos);
     this.rig.rotation.copy(this.hipRot);
 
@@ -145,18 +142,42 @@ export class WeaponController {
     this.isActive = Boolean(active);
     if (!this.isActive) {
       this.isFiringHeld = false;
+      this.isAiming = false;
+      this._emitState();
     }
+  }
+
+  /**
+   * Hold-to-aim ADS (triggered on right mouse button down/up).
+   */
+  setAiming(aiming) {
+    const next = Boolean(aiming) && this.isActive;
+    if (next === this.isAiming) return;
+
+    this.isAiming = next;
+    if (this.isAiming && this.isInspecting) {
+      this.isInspecting = false;
+      this.inspectTime = 0;
+    }
+
+    if (this.isActive) {
+      this.sound.unlock();
+      this.sound.playAdsTransition(this.isAiming);
+    }
+    this._emitState();
   }
 
   handleMouseMove(dx, dy, pointerLocked) {
     if (!this.isActive) return;
+    // Reduced weapon lag during ADS for crisp steady aiming
+    const base = pointerLocked ? 0.00052 : 0.00040;
+    const scale = base * THREE.MathUtils.lerp(1.0, 0.34, this.adsBlend);
+    this.swayInputX = clamp(this.swayInputX - dx * scale, -0.025, 0.025);
+    this.swayInputY = clamp(this.swayInputY + dy * scale, -0.021, 0.021);
+  }
 
-    const sens = pointerLocked ? 0.0018 : 0.0011;
-    this.lookYaw = clamp(this.lookYaw - dx * sens, -0.45, 0.45);
-    this.lookPitch = clamp(this.lookPitch - dy * sens, -0.28, 0.28);
-
-    this.swayInputX = clamp(this.swayInputX - dx * 0.00055, -0.028, 0.028);
-    this.swayInputY = clamp(this.swayInputY + dy * 0.00055, -0.024, 0.024);
+  getCamKick() {
+    return { pitch: this.camKickPitch, yaw: this.camKickYaw };
   }
 
   startFire() {
@@ -193,24 +214,43 @@ export class WeaponController {
 
     this.ammoMag -= 1;
     this.fireCooldown = this.fireRate;
+    this.shotStreak = Math.min(this.shotStreak + 1, 8);
+    this.shotStreakDecay = 0.24;
 
-    const closeScale = THREE.MathUtils.lerp(1.0, 0.58, this.closeBlend);
-    this.recoilVelPos.z += 0.62 * closeScale;
-    this.recoilVelPos.y += 0.14 * closeScale;
-    this.recoilVelPos.x += (Math.random() - 0.5) * 0.08 * closeScale;
+    const ads = this.adsBlend;
+    // Slight per-shot variation for organic non-robotic feel
+    const randA = 0.88 + Math.random() * 0.24;
+    const lateral = (Math.random() - 0.5) * 2.0;
 
-    this.recoilVelRot.x += (1.16 + Math.random() * 0.22) * closeScale;
-    this.recoilVelRot.y += (Math.random() - 0.5) * 0.38 * closeScale;
-    this.recoilVelRot.z += (Math.random() - 0.5) * 0.62 * closeScale;
+    // Distinct recoil profiles: punchier hip-fire vs tight controlled ADS keeping sights aligned
+    const zScale = THREE.MathUtils.lerp(0.76, 0.52, ads);
+    const yScale = THREE.MathUtils.lerp(0.18, 0.08, ads);
+    const pitchScale = THREE.MathUtils.lerp(1.42, 0.72, ads);
+    const yawScale = THREE.MathUtils.lerp(0.54, 0.20, ads);
+    const rollScale = THREE.MathUtils.lerp(0.85, 0.34, ads);
 
-    this.camKickVel += 0.34 * closeScale;
+    // Gentle compounding energy cap during sustained auto fire so recoil never explodes
+    const sustainedDamp = 1.0 - Math.min(0.26, this.shotStreak * 0.032);
+
+    this.recoilVelPos.z += zScale * randA * sustainedDamp;
+    this.recoilVelPos.y += yScale * randA * sustainedDamp;
+    this.recoilVelPos.x += lateral * 0.075 * THREE.MathUtils.lerp(1.0, 0.38, ads);
+
+    this.recoilVelRot.x += pitchScale * randA * sustainedDamp;
+    this.recoilVelRot.y += lateral * yawScale * sustainedDamp;
+    this.recoilVelRot.z += (lateral * 0.7 + (Math.random() - 0.5) * 0.5) * rollScale;
+
+    // Coordinated subtle camera kick + micro horizontal drift
+    this.camKickPitchVel += THREE.MathUtils.lerp(0.46, 0.30, ads) * randA * sustainedDamp;
+    this.camKickYawVel += lateral * THREE.MathUtils.lerp(0.12, 0.06, ads);
+
     this.handRecoilLag = 1.0;
-
-    this.handleOffset = 0.064;
+    this.handleOffset = 0.066;
     this.triggerPull = 1.0;
 
     this.vfx.trigger();
     this.sound.playShot();
+    this.onShotFired();
 
     if (this.ammoMag === 0) {
       this._setNote('MAGAZINE EMPTY', 1.8);
@@ -244,7 +284,7 @@ export class WeaponController {
 
     this.isReloading = true;
     this.reloadTime = 0;
-    this.reloadCues = { magOut: false, magIn: false, rack: false };
+    this.reloadCues = { release: false, magOut: false, swap: false, magIn: false, rack: false };
     this.sound.playInspectRustle();
     this._emitState();
   }
@@ -253,7 +293,7 @@ export class WeaponController {
     if (!this.isActive) return;
     this.sound.unlock();
 
-    if (this.isReloading) return;
+    if (this.isReloading || this.isAiming) return;
 
     if (this.isInspecting) {
       this.isInspecting = false;
@@ -263,10 +303,6 @@ export class WeaponController {
       return;
     }
 
-    if (this.isCloseView) {
-      this.isCloseView = false;
-    }
-
     this.isInspecting = true;
     this.inspectTime = 0;
     this.inspectCue = false;
@@ -274,38 +310,17 @@ export class WeaponController {
     this._emitState();
   }
 
-  toggleCloseView() {
-    if (!this.isActive) return;
-    this.sound.unlock();
-
-    if (this.isReloading) {
-      this.isCloseView = !this.isCloseView;
-      this.sound.playViewToggle(this.isCloseView);
-      this._emitState();
-      return;
-    }
-
-    if (this.isInspecting) {
-      this.isInspecting = false;
-      this.inspectTime = 0;
-    }
-
-    this.isCloseView = !this.isCloseView;
-    this.sound.playViewToggle(this.isCloseView);
-    this._emitState();
-  }
-
   reset() {
     this.ammoMag = this.magCapacity;
     this.ammoReserve = this.initialReserve;
-    this.isCloseView = false;
+    this.isAiming = false;
     this.isReloading = false;
     this.isInspecting = false;
     this.isFiringHeld = false;
     this.fireCooldown = 0;
     this.reloadTime = 0;
     this.inspectTime = 0;
-    this.closeBlend = 0;
+    this.adsBlend = 0;
     this.statusNote = '';
     this.statusNoteTimer = 0;
 
@@ -314,14 +329,19 @@ export class WeaponController {
     this.recoilVelPos.set(0, 0, 0);
     this.recoilVelRot.set(0, 0, 0);
     this.camKickPitch = 0;
-    this.camKickVel = 0;
+    this.camKickPitchVel = 0;
+    this.camKickYaw = 0;
+    this.camKickYawVel = 0;
+    this.shotStreak = 0;
+    this.shotStreakDecay = 0;
+    this.landDip = 0;
+    this.landDipVel = 0;
+
     this.handleOffset = 0;
     this.triggerPull = 0;
     this.bumpImpulse = 0;
     this.handRecoilLag = 0;
 
-    this.lookYaw = 0;
-    this.lookPitch = 0;
     this.swayInputX = 0;
     this.swayInputY = 0;
     this.swayX = 0;
@@ -374,8 +394,8 @@ export class WeaponController {
     } else if (this.ammoMag === 0) {
       interaction = 'EMPTY';
       badgeClass = 'empty';
-    } else if (this.isCloseView) {
-      interaction = 'CLOSE VIEW';
+    } else if (this.isAiming) {
+      interaction = 'AIMING';
       badgeClass = 'view';
     }
 
@@ -399,13 +419,13 @@ export class WeaponController {
       interaction,
       badgeClass,
       reloadLabel,
-      isCloseView: this.isCloseView,
+      isAiming: this.isAiming,
       isReloading: this.isReloading,
       isInspecting: this.isInspecting
     });
   }
 
-  update(dt) {
+  update(dt, moveState = null) {
     const step = Math.min(dt, 0.05);
     this.idleTime += step;
 
@@ -414,6 +434,13 @@ export class WeaponController {
       if (this.statusNoteTimer <= 0) {
         this.statusNote = '';
         this._emitState();
+      }
+    }
+
+    if (this.shotStreakDecay > 0) {
+      this.shotStreakDecay -= step;
+      if (this.shotStreakDecay <= 0) {
+        this.shotStreak = 0;
       }
     }
 
@@ -426,9 +453,10 @@ export class WeaponController {
       }
     }
 
-    // Spring-damper recoil recovery
-    const stiffness = 135;
-    const damping = 18;
+    // Spring-damper recoil recovery (tighter damping in ADS so sights settle cleanly)
+    const stiffness = THREE.MathUtils.lerp(132, 168, this.adsBlend);
+    const damping = THREE.MathUtils.lerp(18, 22, this.adsBlend);
+
     this.recoilVelPos.x += (-stiffness * this.recoilPos.x - damping * this.recoilVelPos.x) * step;
     this.recoilVelPos.y += (-stiffness * this.recoilPos.y - damping * this.recoilVelPos.y) * step;
     this.recoilVelPos.z += (-stiffness * this.recoilPos.z - damping * this.recoilVelPos.z) * step;
@@ -439,50 +467,65 @@ export class WeaponController {
     this.recoilVelRot.z += (-stiffness * this.recoilRot.z - damping * this.recoilVelRot.z) * step;
     this.recoilRot.addScaledVector(this.recoilVelRot, step);
 
-    this.camKickVel += (-95 * this.camKickPitch - 15 * this.camKickVel) * step;
-    this.camKickPitch += this.camKickVel * step;
+    this.camKickPitchVel += (-105 * this.camKickPitch - 16 * this.camKickPitchVel) * step;
+    this.camKickPitch += this.camKickPitchVel * step;
 
-    // External handle, trigger, and wrist lag recovery
+    this.camKickYawVel += (-115 * this.camKickYaw - 17 * this.camKickYawVel) * step;
+    this.camKickYaw += this.camKickYawVel * step;
+
+    // Weighty landing dip spring when player lands from a jump
+    if (moveState && moveState.landEvent > 0) {
+      this.landDipVel += 0.34 * moveState.landEvent;
+    }
+    this.landDipVel += (-125 * this.landDip - 15 * this.landDipVel) * step;
+    this.landDip = clamp(this.landDip + this.landDipVel * step, -0.02, 0.045);
+
+    // External handle, trigger, seat bump & wrist lag recovery
     this.handleOffset = damp(this.handleOffset, 0, 26, step);
     this.triggerPull = damp(this.triggerPull, 0, 22, step);
     this.bumpImpulse = damp(this.bumpImpulse, 0, 14, step);
-    this.handRecoilLag = damp(this.handRecoilLag, 0, 16, step);
+    this.handRecoilLag = damp(this.handRecoilLag, 0, 15, step);
 
     // Smooth mouse sway
     this.swayInputX = damp(this.swayInputX, 0, 10, step);
     this.swayInputY = damp(this.swayInputY, 0, 10, step);
-    this.swayX = damp(this.swayX, this.swayInputX, 12, step);
-    this.swayY = damp(this.swayY, this.swayInputY, 12, step);
-    this.swayRoll = damp(this.swayRoll, this.swayInputX * 2.2, 12, step);
+    this.swayX = damp(this.swayX, this.swayInputX, 13, step);
+    this.swayY = damp(this.swayY, this.swayInputY, 13, step);
+    this.swayRoll = damp(this.swayRoll, this.swayInputX * 2.0, 13, step);
 
-    // Camera look orientation
-    this.camera.rotation.order = 'YXZ';
-    this.camera.rotation.y = this.lookYaw;
-    this.camera.rotation.x = this.lookPitch + this.camKickPitch;
-    this.camera.rotation.z = 0;
+    // Responsive hold-to-aim ADS transition (smoothly paused during reload/inspect)
+    const targetAds = this.isAiming && !this.isReloading && !this.isInspecting ? 1 : 0;
+    this.adsBlend = damp(this.adsBlend, targetAds, 14, step);
 
-    // Close view transition
-    const targetClose = this.isCloseView && !this.isReloading && !this.isInspecting ? 1 : 0;
-    this.closeBlend = damp(this.closeBlend, targetClose, 10, step);
-
-    const targetFov = THREE.MathUtils.lerp(this.baseFov, this.closeFov, this.closeBlend);
+    const targetFov = THREE.MathUtils.lerp(this.baseFov, this.adsFov, this.adsBlend);
     if (Math.abs(this.camera.fov - targetFov) > 0.02) {
       this.camera.fov = targetFov;
       this.camera.updateProjectionMatrix();
     }
 
-    // Natural subtle breathing idle motion
-    const idleScale = THREE.MathUtils.lerp(1.0, 0.28, this.closeBlend);
-    const breathX = Math.sin(this.idleTime * 1.1) * 0.0038 * idleScale;
-    const breathY = (Math.sin(this.idleTime * 2.2) * 0.0028 + Math.cos(this.idleTime * 0.85) * 0.0016) * idleScale;
-    const breathRotZ = Math.sin(this.idleTime * 1.0) * 0.0046 * idleScale;
+    // Subtle idle breathing + walking sway + jump tilt
+    const idleScale = THREE.MathUtils.lerp(1.0, 0.16, this.adsBlend);
+    const moveRatio = moveState ? moveState.moveRatio : 0;
+    const walkTime = moveState ? moveState.walkTime : 0;
+    const velY = moveState ? moveState.velY || 0 : 0;
+    const airTilt = moveState && !moveState.grounded ? clamp(-velY * 0.004, -0.022, 0.022) : 0;
+
+    const bobScale = THREE.MathUtils.lerp(1.0, 0.18, this.adsBlend);
+    const walkX = Math.cos(walkTime) * 0.011 * moveRatio * bobScale;
+    const walkY = Math.abs(Math.sin(walkTime)) * -0.013 * moveRatio * bobScale - this.landDip;
+    const walkRoll = Math.cos(walkTime) * 0.013 * moveRatio * bobScale;
+
+    const breathX = Math.sin(this.idleTime * 1.1) * 0.0036 * idleScale + walkX;
+    const breathY =
+      (Math.sin(this.idleTime * 2.2) * 0.0026 + Math.cos(this.idleTime * 0.85) * 0.0015) * idleScale + walkY;
+    const breathRotZ = Math.sin(this.idleTime * 1.0) * 0.0042 * idleScale + walkRoll;
 
     // Compose base weapon rig transform
-    const pos = new THREE.Vector3().lerpVectors(this.hipPos, this.closePos, this.closeBlend);
+    const pos = new THREE.Vector3().lerpVectors(this.hipPos, this.adsPos, this.adsBlend);
     const rot = new THREE.Euler(
-      THREE.MathUtils.lerp(this.hipRot.x, this.closeRot.x, this.closeBlend),
-      THREE.MathUtils.lerp(this.hipRot.y, this.closeRot.y, this.closeBlend),
-      THREE.MathUtils.lerp(this.hipRot.z, this.closeRot.z, this.closeBlend),
+      THREE.MathUtils.lerp(this.hipRot.x, this.adsRot.x, this.adsBlend) + airTilt,
+      THREE.MathUtils.lerp(this.hipRot.y, this.adsRot.y, this.adsBlend),
+      THREE.MathUtils.lerp(this.hipRot.z, this.adsRot.z, this.adsBlend),
       'YXZ'
     );
 
@@ -491,57 +534,63 @@ export class WeaponController {
     const rightDefaultPos = this.hands.defaults.rightPos;
     const poses = this.hands.poses;
 
-    let magPosOffset = new THREE.Vector3();
-    let magRotOffset = new THREE.Vector3();
+    const magPosOffset = new THREE.Vector3();
+    const magRotOffset = new THREE.Vector3();
     let magVisible = true;
     let reloadHandleAdd = 0;
 
-    // Default rest hand transforms
     const targetLeftPos = leftDefaultPos.clone();
     const targetLeftQuat = this._qLeftSupport.clone();
     const targetRightPos = rightDefaultPos.clone();
     const rightExtraRot = new THREE.Euler(0, 0, 0, 'YXZ');
 
-    // Slight coordinated wrist flex on recoil & idle breathing
-    const breathGrip = Math.sin(this.idleTime * 2.2) * 0.015 * idleScale;
-    targetLeftPos.y += this.handRecoilLag * 0.0025;
-    targetRightPos.z += this.handRecoilLag * 0.004;
+    // Subtle coordinated hand response to idle breathing & shot recoil
+    const breathGrip = Math.sin(this.idleTime * 2.2) * 0.014 * idleScale;
+    targetLeftPos.y += this.handRecoilLag * 0.0028;
+    targetRightPos.z += this.handRecoilLag * 0.0045;
+    rightExtraRot.x += this.handRecoilLag * 0.018;
 
     if (this.isReloading) {
       this.reloadTime += step;
       const p = clamp(this.reloadTime / this.reloadDuration, 0, 1);
 
-      // Whole-weapon fluid choreography — tilts clearly above bottom HUD panels
+      // Smooth fluid weapon tilt keeping entire mag swap clearly visible above HUD
       const raise = smoothstep(0.0, 0.16, p) * (1 - smoothstep(0.86, 1.0, p));
-      const magLift = smoothstep(0.56, 0.72, p) * (1 - smoothstep(0.76, 0.88, p));
+      const magSeatBounce = Math.sin(smoothstep(0.68, 0.78, p) * Math.PI);
       const rackTilt = smoothstep(0.71, 0.80, p) * (1 - smoothstep(0.90, 1.0, p));
 
       pos.x -= 0.072 * raise;
-      pos.y += 0.076 * raise + this.bumpImpulse * 0.018 + 0.008 * magLift;
+      pos.y += 0.104 * raise + this.bumpImpulse * 0.020 + 0.007 * magSeatBounce;
       pos.z -= 0.036 * raise;
 
-      rot.x += 0.15 * raise - 0.07 * rackTilt;
+      rot.x += 0.15 * raise - 0.075 * rackTilt;
       rot.y += 0.36 * raise - 0.22 * rackTilt;
       rot.z += 0.44 * raise - 0.14 * rackTilt;
 
-      // Coordinated subtle right-wrist counter-flex during mag seat bump
       rightExtraRot.x += this.bumpImpulse * 0.045;
-      rightExtraRot.z -= rackTilt * 0.04;
+      rightExtraRot.z -= rackTilt * 0.042;
 
-      // Stage timings
       const reachMag = smoothstep(0.04, 0.20, p);
-      const pullOut = smoothstep(0.22, 0.44, p);
-      const insertIn = smoothstep(0.54, 0.72, p);
+      const pullOut = smoothstep(0.23, 0.44, p);
+      const insertIn = smoothstep(0.54, 0.71, p);
       const goRack = smoothstep(0.72, 0.80, p);
       const rackPull = smoothstep(0.79, 0.85, p) * (1 - smoothstep(0.86, 0.90, p));
       const returnGrip = smoothstep(0.89, 1.0, p);
 
-      // One-shot mechanical audio cues
-      if (p >= 0.22 && !this.reloadCues.magOut) {
+      // Tightly synchronized mechanical audio cues
+      if (p >= 0.19 && !this.reloadCues.release) {
+        this.reloadCues.release = true;
+        this.sound.playMagRelease();
+      }
+      if (p >= 0.24 && !this.reloadCues.magOut) {
         this.reloadCues.magOut = true;
         this.sound.playMagOut();
       }
-      if (p >= 0.70 && !this.reloadCues.magIn) {
+      if (p >= 0.49 && !this.reloadCues.swap) {
+        this.reloadCues.swap = true;
+        this.sound.playInspectRustle();
+      }
+      if (p >= 0.69 && !this.reloadCues.magIn) {
         this.reloadCues.magIn = true;
         this.bumpImpulse = 1.0;
         this.sound.playMagIn();
@@ -551,33 +600,28 @@ export class WeaponController {
         this.sound.playHandleRack();
       }
 
-      // Separate animated magazine trajectory (clearly framed above bottom HUD!)
       if (p < 0.48) {
         magRotOffset.x = 0.40 * pullOut;
-        magPosOffset.set(-0.020 * pullOut, -0.175 * pullOut, -0.048 * pullOut);
+        magPosOffset.set(-0.020 * pullOut, -0.142 * pullOut, -0.044 * pullOut);
         magVisible = p < 0.45;
       } else {
         const rem = 1 - insertIn;
         magRotOffset.x = 0.34 * rem;
-        magPosOffset.set(-0.015 * rem, -0.175 * rem, -0.040 * rem);
+        magPosOffset.set(-0.015 * rem, -0.142 * rem, -0.038 * rem);
         magVisible = p > 0.50;
       }
 
-      // Left hand smooth quaternion + position + articulated finger transitions
       if (p < 0.72) {
-        // Move from handguard to curved magazine, then follow magazine out & back in
         this._vTempA.copy(this._leftMagAnchor).add(magPosOffset);
         targetLeftPos.lerpVectors(leftDefaultPos, this._vTempA, reachMag);
         targetLeftQuat.slerpQuaternions(this._qLeftSupport, this._qLeftMag, reachMag);
 
-        // Articulated finger blending: support -> open mid-reach -> firm mag grip
         if (p < 0.14) {
           blendHandPoses(this.hands.leftFingers, poses.leftSupport, poses.leftOpen, smoothstep(0.03, 0.13, p));
         } else {
           blendHandPoses(this.hands.leftFingers, poses.leftOpen, poses.leftMagGrip, smoothstep(0.14, 0.22, p));
         }
       } else {
-        // Stylized gesture sweeping over to right-side charging handle, pulling back, and returning
         reloadHandleAdd = 0.068 * rackPull;
         this._vTempA.copy(this._leftRackAnchor);
         this._vTempA.z += reloadHandleAdd;
@@ -602,9 +646,8 @@ export class WeaponController {
         }
       }
 
-      // Slightly relax right trigger finger during reload (natural FPS detail!)
       const relaxIndex = raise * 0.16;
-      const rPose = {
+      applyHandPose(this.hands.rightFingers, {
         thumb: poses.rightGrip.thumb,
         index: [
           poses.rightGrip.index[0] - relaxIndex * 0.6,
@@ -614,8 +657,7 @@ export class WeaponController {
         middle: poses.rightGrip.middle,
         ring: poses.rightGrip.ring,
         pinky: poses.rightGrip.pinky
-      };
-      applyHandPose(this.hands.rightFingers, rPose);
+      });
 
       if (p >= 1.0) {
         this._finishReload();
@@ -624,14 +666,15 @@ export class WeaponController {
       this.inspectTime += step;
       const p = clamp(this.inspectTime / this.inspectDuration, 0, 1);
 
-      if (p >= 0.45 && !this.inspectCue) {
+      if (p >= 0.44 && !this.inspectCue) {
         this.inspectCue = true;
         this.sound.playInspectRustle();
       }
 
-      const enter = smoothstep(0.0, 0.20, p);
-      const mid = smoothstep(0.24, 0.48, p);
-      const flip = smoothstep(0.48, 0.70, p);
+      // Showcase sequence: left profile -> elevated top rail -> right controls -> smooth settle
+      const enter = smoothstep(0.0, 0.18, p);
+      const mid = smoothstep(0.24, 0.46, p);
+      const flip = smoothstep(0.46, 0.68, p);
       const exit = 1 - smoothstep(0.78, 1.0, p);
 
       const leftAmt = enter * (1 - mid);
@@ -639,17 +682,16 @@ export class WeaponController {
       const rightAmt = flip * exit;
       const envelope = enter * exit;
 
-      pos.x -= 0.086 * envelope;
-      pos.y += 0.032 * envelope + 0.024 * topAmt;
-      pos.z -= 0.034 * leftAmt + 0.020 * rightAmt;
+      pos.x -= 0.084 * envelope;
+      pos.y += 0.042 * envelope + 0.028 * topAmt;
+      pos.z -= 0.028 * leftAmt + 0.018 * rightAmt;
 
-      rot.x += 0.14 * leftAmt - 0.16 * topAmt + 0.12 * rightAmt;
-      rot.y += 0.92 * leftAmt + 0.18 * topAmt - 0.88 * rightAmt;
-      rot.z += -0.34 * leftAmt + 0.48 * topAmt + 0.58 * rightAmt;
+      rot.x += 0.13 * leftAmt - 0.18 * topAmt + 0.12 * rightAmt;
+      rot.y += 0.90 * leftAmt + 0.16 * topAmt - 0.86 * rightAmt;
+      rot.z += -0.32 * leftAmt + 0.44 * topAmt + 0.54 * rightAmt;
 
-      // Subtle relaxed finger ease during showcase inspection
-      targetLeftPos.y -= 0.008 * envelope;
-      blendHandPoses(this.hands.leftFingers, poses.leftSupport, poses.leftOpen, envelope * 0.28);
+      targetLeftPos.y -= 0.006 * envelope;
+      blendHandPoses(this.hands.leftFingers, poses.leftSupport, poses.leftOpen, envelope * 0.24);
       applyHandPose(this.hands.rightFingers, poses.rightGrip);
 
       if (p >= 1.0) {
@@ -658,13 +700,13 @@ export class WeaponController {
         this._emitState();
       }
     } else {
-      // Idle + Firing live finger articulation
+      // Live idle + firing finger squeeze
       const squeeze = this.triggerPull;
-      const rightFirePose = {
+      applyHandPose(this.hands.rightFingers, {
         thumb: poses.rightGrip.thumb,
         index: [
-          poses.rightGrip.index[0] + squeeze * 0.42 + breathGrip * 0.4,
-          poses.rightGrip.index[1] + squeeze * 0.50,
+          poses.rightGrip.index[0] + squeeze * 0.42 + breathGrip * 0.35,
+          poses.rightGrip.index[1] + squeeze * 0.52,
           poses.rightGrip.index[2] + squeeze * 0.32
         ],
         middle: [
@@ -682,20 +724,17 @@ export class WeaponController {
           poses.rightGrip.pinky[1] + squeeze * 0.04,
           poses.rightGrip.pinky[2]
         ]
-      };
-      applyHandPose(this.hands.rightFingers, rightFirePose);
+      });
 
-      const leftIdlePose = {
+      applyHandPose(this.hands.leftFingers, {
         thumb: poses.leftSupport.thumb,
-        index: [poses.leftSupport.index[0] + breathGrip, poses.leftSupport.index[1], poses.leftSupport.index[2]],
-        middle: [poses.leftSupport.middle[0] + breathGrip, poses.leftSupport.middle[1], poses.leftSupport.middle[2]],
-        ring: [poses.leftSupport.ring[0] + breathGrip, poses.leftSupport.ring[1], poses.leftSupport.ring[2]],
-        pinky: [poses.leftSupport.pinky[0] + breathGrip, poses.leftSupport.pinky[1], poses.leftSupport.pinky[2]]
-      };
-      applyHandPose(this.hands.leftFingers, leftIdlePose);
+        index: [poses.leftSupport.index[0] + breathGrip + this.handRecoilLag * 0.04, poses.leftSupport.index[1], poses.leftSupport.index[2]],
+        middle: [poses.leftSupport.middle[0] + breathGrip + this.handRecoilLag * 0.04, poses.leftSupport.middle[1], poses.leftSupport.middle[2]],
+        ring: [poses.leftSupport.ring[0] + breathGrip + this.handRecoilLag * 0.04, poses.leftSupport.ring[1], poses.leftSupport.ring[2]],
+        pinky: [poses.leftSupport.pinky[0] + breathGrip + this.handRecoilLag * 0.04, poses.leftSupport.pinky[1], poses.leftSupport.pinky[2]]
+      });
     }
 
-    // Apply composed transforms to weapon rig
     this.rig.position.set(
       pos.x + breathX + this.swayX + this.recoilPos.x,
       pos.y + breathY + this.swayY + this.recoilPos.y,
@@ -709,7 +748,6 @@ export class WeaponController {
       'YXZ'
     );
 
-    // Apply weapon sub-part animation
     this.rifle.parts.magPivot.visible = magVisible;
     this.rifle.parts.magPivot.position.set(
       magDefault.x + magPosOffset.x,
@@ -723,7 +761,6 @@ export class WeaponController {
 
     this.rifle.parts.triggerPivot.rotation.x = this.triggerPull * 0.42;
 
-    // Apply smooth hand transforms
     this.hands.leftHandPivot.position.copy(targetLeftPos);
     this.hands.leftHandPivot.quaternion.copy(targetLeftQuat);
 
@@ -731,7 +768,6 @@ export class WeaponController {
     this._qRightTemp.setFromEuler(rightExtraRot);
     this.hands.rightHandPivot.quaternion.copy(this.hands.defaults.rightQuat).multiply(this._qRightTemp);
 
-    // Update muzzle flash & lingering smoke
     this.vfx.update(step);
   }
 }
